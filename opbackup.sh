@@ -166,6 +166,7 @@ cmd_setup() {
   install -d -m 0755 /opt/opbackup-linux /etc/opbackup /var/log/opbackup
   install -m 0755 "$SELF" /opt/opbackup-linux/opbackup.sh
   ln -sfn /opt/opbackup-linux/opbackup.sh /usr/local/bin/opbackup
+  ln -sfn /opt/opbackup-linux/opbackup.sh /usr/bin/opbackup
 
   umask 077
   cat >"$OPBACKUP_ENV" <<EOF
