@@ -1,10 +1,12 @@
 #!/bin/bash
 # OpBackup Linux — um arquivo. Público. Sem agente Windows.
 set -euo pipefail
+export PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 OPBACKUP_ENV="${OPBACKUP_ENV:-/etc/opbackup/site.env}"
 OPBACKUP_LOG="${OPBACKUP_LOG:-/var/log/opbackup/restic.log}"
 RESTIC_VERSION="${RESTIC_VERSION:-0.17.3}"
+RESTIC_BIN="${RESTIC_BIN:-/usr/local/bin/restic}"
 SELF="$(readlink -f "$0" 2>/dev/null || python -c "import os,sys; print(os.path.realpath(sys.argv[1]))" "$0")"
 
 usage() {
@@ -84,7 +86,7 @@ install_pkg() {
 }
 
 ensure_restic() {
-  if command -v restic >/dev/null 2>&1; then
+  if [[ -x "$RESTIC_BIN" ]]; then
     return
   fi
   command -v curl >/dev/null || install_pkg curl
@@ -94,10 +96,10 @@ ensure_restic() {
   tmp="$(mktemp -d)"
   curl -fsSL -o "$tmp/restic.bz2" \
     "https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_amd64.bz2"
-  bunzip2 -c "$tmp/restic.bz2" > /usr/local/bin/restic
-  chmod 0755 /usr/local/bin/restic
+  bunzip2 -c "$tmp/restic.bz2" > "$RESTIC_BIN"
+  chmod 0755 "$RESTIC_BIN"
   rm -rf "$tmp"
-  restic version
+  "$RESTIC_BIN" version
 }
 
 host_tag() {
@@ -185,7 +187,7 @@ EOF
   load_env
   echo "inicializando repositório (ok se já existir)..."
   set +e
-  init_out="$(restic init -r "$RESTIC_REPOSITORY" 2>&1)"
+  init_out="$("$RESTIC_BIN" init -r "$RESTIC_REPOSITORY" 2>&1)"
   init_rc=$?
   set -e
   if [[ $init_rc -ne 0 ]] && ! echo "$init_out" | grep -qi 'already initialized\|already exists'; then
@@ -253,15 +255,15 @@ cmd_backup() {
   fi
   args+=("${paths[@]}")
   log "backup host=$host paths=${paths[*]}"
-  restic unlock -r "$RESTIC_REPOSITORY" >/dev/null 2>&1 || true
-  restic "${args[@]}"
+  "$RESTIC_BIN" unlock -r "$RESTIC_REPOSITORY" >/dev/null 2>&1 || true
+  "$RESTIC_BIN" "${args[@]}"
   log "backup ok"
 }
 
 cmd_snapshots() {
   load_env
   ensure_restic
-  restic snapshots -r "$RESTIC_REPOSITORY" --host "$(host_tag)" "$@"
+  "$RESTIC_BIN" snapshots -r "$RESTIC_REPOSITORY" --host "$(host_tag)" "$@"
 }
 
 cmd_restore() {
@@ -277,7 +279,7 @@ cmd_restore() {
   for inc in "$@"; do
     args+=(--include "$inc")
   done
-  restic "${args[@]}"
+  "$RESTIC_BIN" "${args[@]}"
   echo "restaurado em $target"
 }
 
@@ -294,7 +296,7 @@ cmd_forget() {
   [[ "$d" -gt 0 ]] && args+=(--keep-daily "$d")
   [[ "$w" -gt 0 ]] && args+=(--keep-weekly "$w")
   [[ "$m" -gt 0 ]] && args+=(--keep-monthly "$m")
-  restic "${args[@]}"
+  "$RESTIC_BIN" "${args[@]}"
 }
 
 cmd="${1:-}"
