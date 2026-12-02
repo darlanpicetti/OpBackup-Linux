@@ -1,0 +1,7 @@
+site.env
+*.env
+!site.env.example
+/root/
+*.pem
+*.key
+s3cfg*
